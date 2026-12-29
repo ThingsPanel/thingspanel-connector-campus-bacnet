@@ -5,11 +5,13 @@ RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/connector .
 RUN mkdir -p /out/licenses && cp -R licenses/. /out/licenses/ && if [ -d third_party ]; then cp -R third_party /out/licenses/; fi && for f in LICENSE LICENSES.md LICENSE_SCOPE.md NOTICE NOTICE.md THIRD_PARTY.md THIRD_PARTY_LICENSES.md THIRD_PARTY_NOTICES.md; do if [ -f "$f" ]; then cp "$f" /out/licenses/; fi; done
+RUN mkdir -p /volume-state && chmod 0700 /volume-state
 FROM scratch
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --from=build /out/licenses /licenses
 COPY --from=build /out/connector /app
+COPY --from=build --chown=10001:10001 /volume-state/ /state/
 USER 10001:10001
-ENV CONNECTOR_LISTEN_ADDR=:9001
+ENV CONNECTOR_LISTEN_ADDR=:9001 CONTROL_DEDUP_FILE=/state/command-dedup.log
 EXPOSE 9001
 ENTRYPOINT ["/app"]

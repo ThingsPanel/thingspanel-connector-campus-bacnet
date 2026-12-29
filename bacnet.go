@@ -23,10 +23,12 @@ type Device struct {
 	Points   []Point `json:"points,omitempty"`
 }
 type Config struct {
-	Local     string   `json:"local"`
-	Targets   []string `json:"targets"`
-	Broadcast string   `json:"broadcast"`
-	Scope     string   `json:"scope"`
+	Local        string               `json:"local"`
+	Targets      []string             `json:"targets"`
+	Broadcast    string               `json:"broadcast"`
+	Scope        string               `json:"scope"`
+	WriteEnabled bool                 `json:"write_enabled"`
+	Rules        map[string]WriteRule `json:"write_rules"`
 	Device
 }
 

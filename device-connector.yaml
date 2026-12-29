@@ -3,11 +3,11 @@ apiVersion: device-connector/v1alpha1
 kind: DeviceConnectorManifest
 metadata:
   name: campus-bacnet
-  displayName: "园区 BACnet/IP 只读接入"
+  displayName: "BACnet/IP采集与授权控制"
   connectorKey: campus-bacnet
-  version: "0.1.0"
+  version: "1.1.0"
 spec:
-  image: localhost/campus-bacnet:0.1.0
+  image: ghcr.io/thingspanel/thingspanel-connector-campus-bacnet:1.1.0
   httpPort: 9001
   healthCheckPath: /health
   mqttTopicPrefix: "plugin/campus-bacnet/"

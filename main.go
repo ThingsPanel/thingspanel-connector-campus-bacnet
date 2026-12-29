@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	mqtt "github.com/eclipse/paho.mqtt.golang"
 	sdk "github.com/thingspanel/device-connector-sdk-go"
 	"io"
 	"log/slog"
@@ -22,10 +23,11 @@ type connector struct {
 	platform *sdk.PlatformClient
 	broker   string
 	wake     chan struct{}
+	control  *controller
 }
 
 func (h *connector) FormConfig(context.Context) (sdk.FormConfig, error) {
-	return sdk.FormConfig{Schema: map[string]any{"type": "object", "required": []string{"scope"}, "properties": map[string]any{"points": map[string]any{"type": "array", "title": "共同只读点表（按厂商资料填写）", "items": map[string]any{"type": "object", "required": []string{"name", "object_type", "object_instance"}, "properties": map[string]any{"name": map[string]any{"type": "string"}, "object_type": map[string]any{"type": "integer", "minimum": 0, "maximum": 1023}, "object_instance": map[string]any{"type": "integer", "minimum": 0, "maximum": 4194303}}}}, "scope": map[string]any{"type": "string", "title": "独立网络标识"}, "local": map[string]any{"type": "string", "default": "0.0.0.0:0"}, "broadcast": map[string]any{"type": "string", "title": "明确子网广播 IP:端口"}, "targets": map[string]any{"type": "array", "items": map[string]any{"type": "string"}}}}}, nil
+	return sdk.FormConfig{Schema: map[string]any{"type": "object", "required": []string{"scope"}, "properties": map[string]any{"write_enabled": map[string]any{"type": "boolean", "default": false}, "write_rules": map[string]any{"type": "object", "title": "授权写点规则（name→类型/范围/优先级）"}, "points": map[string]any{"type": "array", "title": "共同只读点表（按厂商资料填写）", "items": map[string]any{"type": "object", "required": []string{"name", "object_type", "object_instance"}, "properties": map[string]any{"name": map[string]any{"type": "string"}, "object_type": map[string]any{"type": "integer", "minimum": 0, "maximum": 1023}, "object_instance": map[string]any{"type": "integer", "minimum": 0, "maximum": 4194303}}}}, "scope": map[string]any{"type": "string", "title": "独立网络标识"}, "local": map[string]any{"type": "string", "default": "0.0.0.0:0"}, "broadcast": map[string]any{"type": "string", "title": "明确子网广播 IP:端口"}, "targets": map[string]any{"type": "array", "items": map[string]any{"type": "string"}}}}}, nil
 }
 func (h *connector) ListDevices(ctx context.Context, r sdk.DeviceListRequest) (sdk.DeviceListResponse, error) {
 	var cfg Config
@@ -65,7 +67,7 @@ func (h *connector) OnEvent(context.Context, sdk.EventNotification) error {
 	return nil
 }
 func (h *connector) OnCommand(context.Context, sdk.CommandRequest) (sdk.CommandResponse, error) {
-	return sdk.CommandResponse{OK: false, Message: "read-only BACnet connector"}, nil
+	return sdk.CommandResponse{OK: false, Message: "HTTP control disabled; use authorized per-device MQTT commands"}, nil
 }
 func object(v any) (map[string]any, error) {
 	switch x := v.(type) {
@@ -82,6 +84,8 @@ func object(v any) (map[string]any, error) {
 type binding struct {
 	id, user, password, local string
 	device                    Device
+	number                    string
+	policy                    Config
 }
 
 func (h *connector) bindings(ctx context.Context) ([]binding, error) {
@@ -148,7 +152,22 @@ func (h *connector) bindings(ctx context.Context) ([]binding, error) {
 			if user == "" {
 				return nil, errors.New("bound MQTT username required")
 			}
-			out = append(out, binding{id, user, pass, c.Local, c.Device})
+			c.WriteEnabled, _ = base["write_enabled"].(bool)
+			c.Rules = nil
+			if rules, ok := base["write_rules"]; ok {
+				raw, _ := json.Marshal(rules)
+				if err := json.Unmarshal(raw, &c.Rules); err != nil {
+					return nil, err
+				}
+			}
+			number, _ := dev["device_number"].(string)
+			if number == "" && c.WriteEnabled {
+				return nil, errors.New("writable binding requires platform device_number")
+			}
+			if number == "" {
+				number = c.Scope + ":" + strconv.FormatUint(uint64(c.Instance), 10)
+			}
+			out = append(out, binding{id: id, user: user, password: pass, local: c.Local, device: c.Device, number: number, policy: c})
 		}
 	}
 	return out, nil
@@ -184,7 +203,7 @@ func (h *connector) cycle(ctx context.Context) error {
 		if e != nil {
 			return e
 		}
-		if e = publish(ctx, h.broker, b.id, b.user, b.password, payload); e != nil {
+		if e = h.publishBound(ctx, b, payload); e != nil {
 			return e
 		}
 	}
@@ -268,7 +287,9 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 	info := sdk.FromEnv()
-	h := &connector{sdk.NewPlatformClient(info, nil), info.MQTTBroker, make(chan struct{}, 1)}
+	h := &connector{platform: sdk.NewPlatformClient(info, nil), broker: info.MQTTBroker, wake: make(chan struct{}, 1)}
+	h.control = &controller{seen: map[string]bool{}, clients: map[string]mqtt.Client{}}
+	go h.runControl(ctx, info.ServiceIdentifier)
 	if info.ServiceIdentifier == "" || info.InstanceID == "" {
 		slog.Error("connector runtime identity required")
 		os.Exit(1)
