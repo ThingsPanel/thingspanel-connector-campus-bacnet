@@ -3,3 +3,12 @@
 !go.sum
 !*.go
 !LICENSE
+
+!licenses/
+!licenses/**
+!LICENSES.md
+!LICENSE_SCOPE*
+!NOTICE*
+!THIRD_PARTY*
+!third_party/
+!third_party/**
