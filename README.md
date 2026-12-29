@@ -161,7 +161,7 @@ go test ./...
 
 释放发送 BACnet application NULL，不是数值0；实际有效值可能转为更高/更低优先级值或 Relinquish_Default。WriteProperty 收到 SimpleACK 后仍独立重新读取设备身份与点值；设值读回不同则回应失败，不把被更高优先级覆盖当作生效。释放成功只表示协议确认并完成有效值读回，不宣称检查了整个 Priority_Array。
 
-回应 topic 为 `devices/command/response/<message_id>`，JSON 为 `{"result":0,"values":{"setpoint":24}}` 或 `{"result":1,"errcode":"not_confirmed","message":"..."}`；读回失败/超时不虚报成功，禁止自动重试未确认写入。成功命令的读回结果另发布到设备遥测 topic。HTTP 命令入口不代替 MQTT 控制。
+回应 topic 为 `devices/command/response/<message_id>`，JSON 为 `{"result":0}` 或 `{"result":1,"errcode":"not_confirmed","message":"..."}`；读回失败/超时不虚报成功，禁止自动重试未确认写入。成功命令的读回结果另发布到设备遥测 topic。HTTP 命令入口不代替 MQTT 控制。
 
 必须设置 `CONTROL_DEDUP_FILE` 为受保护、持久化且可写的日志文件路径。消息ID在网络写入前落盘并 fsync，重复消息拒绝执行，包括进程重启后；失败消息也消耗ID。日志超过2MiB或写入失败即拒绝控制。仅支持单进程独占日志，不适用于多副本并发控制；不能删除日志后继续承诺去重。正式部署需要持久卷。根只读容器须显式挂载可写状态卷。尚未完成生产部署安全验收。
 
