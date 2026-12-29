@@ -1,0 +1,19 @@
+{
+  "source": "connectors/campus-bacnet",
+  "files": [
+    ".dockerignore",
+    "Dockerfile",
+    "LICENSE",
+    "README.md",
+    "bacnet.go",
+    "bacnet_test.go",
+    "device-connector.yaml",
+    "go.mod",
+    "go.sum",
+    "licenses/Go-LICENSE",
+    "licenses/README.md",
+    "licenses/device-connector-sdk-go/LICENSE",
+    "licenses/device-connector-sdk-go/LICENSE_SCOPE.md",
+    "main.go"
+  ]
+}

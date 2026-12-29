@@ -1,0 +1,24 @@
+# Local candidate only; no registry publication or signed catalog.
+apiVersion: device-connector/v1alpha1
+kind: DeviceConnectorManifest
+metadata:
+  name: campus-bacnet
+  displayName: "园区 BACnet/IP 只读接入"
+  connectorKey: campus-bacnet
+  version: "0.1.0"
+spec:
+  image: localhost/campus-bacnet:0.1.0
+  httpPort: 9001
+  healthCheckPath: /health
+  mqttTopicPrefix: "plugin/campus-bacnet/"
+  deviceTypeSupport: direct
+  httpCallbacksEnabled: true
+  additionalInfo:
+    integration_kind: service_access
+  envVars:
+    CONNECTOR_LISTEN_ADDR: ":9001"
+  resources:
+    cpuRequest: "100m"
+    memoryRequest: "64Mi"
+    cpuLimit: "500m"
+    memoryLimit: "256Mi"
