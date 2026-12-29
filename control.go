@@ -46,15 +46,13 @@ func (r controlResult) MarshalJSON() ([]byte, error) {
 	code := 1
 	errcode := "not_confirmed"
 	if r.Result == "success" {
-		code = 0
-		errcode = ""
+		return []byte(`{"result":0}`), nil
 	}
 	return json.Marshal(struct {
-		Result  int            `json:"result"`
-		Errcode string         `json:"errcode,omitempty"`
-		Message string         `json:"message,omitempty"`
-		Values  map[string]any `json:"values,omitempty"`
-	}{code, errcode, r.Message, r.Values})
+		Result  int    `json:"result"`
+		Errcode string `json:"errcode,omitempty"`
+		Message string `json:"message,omitempty"`
+	}{code, errcode, r.Message})
 }
 
 type controller struct {
@@ -276,6 +274,7 @@ func (h *connector) execute(ctx context.Context, number, id string, payload []by
 	}
 	return controlResult{Result: "success", Values: values}
 }
+
 func (h *connector) runControl(ctx context.Context, plugin string) {
 	type session struct {
 		number, user, password string
